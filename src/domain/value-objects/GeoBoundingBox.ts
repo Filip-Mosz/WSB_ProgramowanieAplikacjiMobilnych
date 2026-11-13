@@ -1,6 +1,6 @@
 import {Coordinates} from "@/src/domain/value-objects/Coordinates";
 
-export class GeoBundlingBox{
+export class GeoBoundingBox {
     public static readonly MIN_ZOOM_FOR_MARKERS = 15;
 
     constructor(
@@ -19,7 +19,7 @@ export class GeoBundlingBox{
     }
 
     public shouldRenderMarkers(): boolean{
-        return this.zoomLevel >= GeoBundlingBox.MIN_ZOOM_FOR_MARKERS;
+        return this.zoomLevel >= GeoBoundingBox.MIN_ZOOM_FOR_MARKERS;
     }
 
     public contains(coords: Coordinates): boolean{

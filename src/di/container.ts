@@ -12,6 +12,7 @@ import {SyncStopsUseCase} from "@/src/use-cases/SyncStopsUseCase";
 import {GetLiveDeparturesUseCase} from "@/src/use-cases/GetLiveDeparturesUseCase";
 import {ILocationService} from "@/src/domain/repositories/ILocationService";
 import {ExpoLocationService} from "@/src/infrastructure/location/ExpoLocationService";
+import {GetVisibleStopsUseCase} from "@/src/use-cases/GetVisibleStopsUseCase";
 
 class AppContainer {
     private _authRepo?: IAuthRepository;
@@ -55,6 +56,10 @@ class AppContainer {
 
     public get syncStopsUseCase(): SyncStopsUseCase {
         return new SyncStopsUseCase(this.stopRepository, this.ztmApiRepository);
+    }
+
+    public get visibleStopsUseCase(): GetVisibleStopsUseCase {
+        return new GetVisibleStopsUseCase(this.stopRepository);
     }
 
     public get liveDeparturesUseCase(): GetLiveDeparturesUseCase {

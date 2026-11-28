@@ -36,7 +36,7 @@ export default function LoginScreen(){
             const user = await container.loginUserUseCase.execute(
                 username, password
             );
-            login(user.username);//zapisanie uzytkownika w globalnym stanie aplikacji
+            login(user.id);//zapisanie uzytkownika w globalnym stanie aplikacji
 
             router.replace('/(tabs)');//przejście do ekranu głównego
         } catch (error){

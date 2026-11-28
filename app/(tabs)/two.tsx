@@ -1,14 +1,58 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import {WebView, WebViewMessageEvent } from 'react-native-webview';
 import {container} from "@/src/di/container";
 import {useStore} from "@/src/store/useStore";
 import {Coordinates} from "@/src/domain/value-objects/Coordinates";
 import {Stop} from "@/src/domain/enities/Stop";
+import {GeoBoundingBox} from "@/src/domain/value-objects/GeoBoundingBox";
 
 export default function MapTabScreen() {
-    const webViewRef = useRef<WebView>(null);
+    const webViewRef = useRef<WebView<{}> | null>(null);
     const [loadingLoc, setLoadingLoc] = useState(false);
+
+    const latestBoundsRequest = useRef(0);
+
+    const handleMapBounds = async (data: any) => {
+        try {
+            const bounds = data.bounds;
+
+            const bbox = new GeoBoundingBox(
+                Number(bounds.minLat),
+                Number(bounds.maxLat),
+                Number(bounds.minLon),
+                Number(bounds.maxLon),
+                Number(data.zoom)
+            );
+
+            // Zwiększamy numer żądania, aby ignorować nieaktualne wyniki.
+            const requestId = ++latestBoundsRequest.current;
+
+            const stops = await container.visibleStopsUseCase.execute(bbox);
+
+            // Jeśli w międzyczasie przesunięto mapę, ignorujemy starszy wynik.
+            if (requestId !== latestBoundsRequest.current) {
+                return;
+            }
+
+            const markers = stops.map(stop => ({
+                stopId: stop.stopId,
+                name: stop.stopName,
+                lat: stop.coordinates.latitude,
+                lon: stop.coordinates.longitude,
+                description: stop.stopDesc
+            }));
+
+            const jsCode = `
+            window.updateStopMarkers(${JSON.stringify(markers)});
+            true;
+        `;
+
+            webViewRef.current?.injectJavaScript(jsCode);
+        } catch (error) {
+            console.error('Błąd pobierania widocznych przystanków:', error);
+        }
+    };
 
     const handleCenterOnUser = async () => {
         try {
@@ -52,22 +96,37 @@ export default function MapTabScreen() {
     const handleWebViewMessage = (event: WebViewMessageEvent) => {
         try {
             const data = JSON.parse(event.nativeEvent.data);
+
+            if (data.type === 'MAP_BOUNDS') {
+                void handleMapBounds(data);
+                return;
+            }
+
             if (data.type === 'ADD_FAVORITE') {
                 const raw = data.stop;
+
                 const stopEntity = new Stop(
                     Number(raw.stopId),
                     raw.name,
                     new Coordinates(Number(raw.lat), Number(raw.lon))
                 );
-                useStore.getState().addFavoriteOptimistic(stopEntity, container.stopRepository);
-                Alert.alert('Dodano', `Przystanek ${stopEntity.stopName} został dodany do ulubionych.`);
+
+                useStore.getState().addFavoriteOptimistic(
+                    stopEntity,
+                    container.stopRepository
+                );
+
+                Alert.alert(
+                    'Dodano',
+                    `Przystanek ${stopEntity.stopName} został dodany do ulubionych.`
+                );
             }
         } catch (err) {
             console.error('Błąd parsowania wiadomości z WebView:', err);
         }
     };
 
-  const mapHtml = `
+    const mapHtml = `
     <!DOCTYPE html>
     <html>
       <head>
@@ -88,22 +147,100 @@ export default function MapTabScreen() {
             attribution: '© OpenStreetMap'
           }).addTo(map);
 
-          var marker = L.marker([54.352, 18.646]).addTo(map);
-          marker.bindPopup("<b>Dworzec Główny</b><br>Węzeł przesiadkowy").openPopup();
+          // Warstwa przechowująca dynamiczne markery przystanków.
+var stopMarkers = L.layerGroup().addTo(map);
+
+// Funkcja aktualizująca markery na podstawie danych z React Native.
+window.updateStopMarkers = function(stops) {
+    stopMarkers.clearLayers();
+
+    stops.forEach(function(stop) {
+        var marker = L.marker([stop.lat, stop.lon]);
+
+        var popupContent = document.createElement('div');
+
+        var title = document.createElement('b');
+        title.textContent = stop.name;
+        popupContent.appendChild(title);
+
+        if (stop.description) {
+            var description = document.createElement('p');
+            description.textContent = stop.description;
+            popupContent.appendChild(description);
+        }
+
+        var button = document.createElement('button');
+        button.textContent = 'Dodaj do ulubionych';
+        button.style.marginTop = '8px';
+
+        button.onclick = function() {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+                type: 'ADD_FAVORITE',
+                stop: {
+                    stopId: stop.stopId,
+                    name: stop.name,
+                    lat: stop.lat,
+                    lon: stop.lon
+                }
+            }));
+        };
+
+        popupContent.appendChild(button);
+
+        marker.bindPopup(popupContent);
+        stopMarkers.addLayer(marker);
+    });
+};
+
+// Przekazywanie aktualnego obszaru mapy do React Native.
+function sendMapBounds() {
+    var bounds = map.getBounds();
+
+    window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'MAP_BOUNDS',
+        bounds: {
+            minLat: bounds.getSouth(),
+            maxLat: bounds.getNorth(),
+            minLon: bounds.getWest(),
+            maxLon: bounds.getEast()
+        },
+        zoom: map.getZoom()
+    }));
+}
+
+// Pobranie przystanków po uruchomieniu mapy i zmianie jej obszaru.
+map.on('moveend', sendMapBounds);
+map.whenReady(sendMapBounds);
         </script>
       </body>
     </html>
   `;
 
-  return (
-      <View style={styles.container}>
-        <WebView
-            originWhitelist={['*']}
-            source={{ html: mapHtml }}
-            style={styles.map}
-        />
-      </View>
-  );
+    return (
+        <View style={styles.container}>
+            <WebView<{}>
+                ref={webViewRef}
+                originWhitelist={['*']}
+                source={{ html: mapHtml }}
+                style={styles.map}
+                onMessage={handleWebViewMessage}
+            />
+
+            <TouchableOpacity
+                style={styles.fabButton}
+                onPress={handleCenterOnUser}
+                disabled={loadingLoc}
+            >
+                {loadingLoc ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                    <Text style={styles.fabText}>
+                        Moja lokalizacja
+                    </Text>
+                )}
+            </TouchableOpacity>
+        </View>
+    );
 }
 
 const styles = StyleSheet.create({

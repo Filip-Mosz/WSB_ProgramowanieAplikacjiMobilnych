@@ -24,7 +24,7 @@ export class ZtmApiMapper{
     }
 
     public static toDepartureEntity(dto: ZtmDepartureDto, index: number): Departure{
-        const id = dto.id || `${dto.routeId}-${dto.theoreticalTime}-${index}`;
+        const id = `${dto.routeId}-${dto.theoreticalTime}-${index}`;
 
         return new Departure(
             id,

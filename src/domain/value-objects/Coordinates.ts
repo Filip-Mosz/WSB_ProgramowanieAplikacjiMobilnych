@@ -9,7 +9,7 @@ export class Coordinates{
             throw new Error(`Nieprawidłowa szerokość geograficzna: ${latitude}`);
         }
         if (Number.isNaN(longitude) || longitude < -180 || longitude > 180){
-            throw new Error(`Nieprawidłowa długosć geograficzna: ${latitude}`);
+            throw new Error(`Nieprawidłowa długość geograficzna: ${longitude}`);
         }
     }
 

@@ -14,7 +14,7 @@ export class GeoBoundingBox {
             throw new Error('Wartość minLat nie może być większa niż maxLat.');
         }
         if(minLon > maxLon){
-            throw new Error('Wartość minLon nie może być wieksza niż maxLon.');
+            throw new Error('Wartość minLon nie może być większa niż maxLon.');
         }
     }
 

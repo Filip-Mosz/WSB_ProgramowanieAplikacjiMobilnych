@@ -42,7 +42,7 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
 
 async function seedTestUser(db: SQLite.SQLiteDatabase) {//
     const username = 'test';
-    const password = 'test1234';
+    const password = 'test';
 
     const existingUser = await db.getFirstAsync(
         'SELECT id FROM users WHERE username = ?',

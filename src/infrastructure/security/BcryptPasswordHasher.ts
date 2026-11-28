@@ -2,12 +2,31 @@ import bcrypt from 'bcryptjs';
 import * as Crypto from 'expo-crypto';
 import { IPasswordHasher } from '../../domain/repositories/IPasswordHasher';
 
-// Rejestracja generatora liczb losowych dla silnika Hermes w warstwie infrastruktury
-bcrypt.setRandomFallback((len: number) => {
-    const array = new Uint8Array(len);
-    Crypto.getRandomValues(array);
-    return Array.from(array);
-});
+let isFallbackRegistered = false;
+
+function ensureRandomFallback(): void {
+    if (isFallbackRegistered) return;
+    isFallbackRegistered = true;
+
+    bcrypt.setRandomFallback((len: number) => {
+        const array = new Uint8Array(len);
+        try {
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            const Crypto = require('expo-crypto');
+            if (Crypto && typeof Crypto.getRandomValues === 'function') {
+                Crypto.getRandomValues(array);
+                return Array.from(array);
+            }
+        } catch {
+            // Fallback na wypadek wywołania przed inicjalizacją mostka natywnego (np. testy / SSR / Fast Refresh)
+        }
+
+        for (let i = 0; i < len; i++) {
+            array[i] = Math.floor(Math.random() * 256);
+        }
+        return Array.from(array);
+    });
+}
 
 export class BcryptPasswordHasher implements IPasswordHasher {
     private readonly saltRounds = 10;

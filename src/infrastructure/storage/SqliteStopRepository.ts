@@ -3,6 +3,7 @@ import {getDatabase} from "@/src/infrastructure/storage/SqliteDatabase";
 import {Stop} from "@/src/domain/enities/Stop";
 import {SqliteStopRowDto} from "@/src/infrastructure/storage/dto/SqliteStopRowDto";
 import {SqliteStopMapper} from "@/src/infrastructure/storage/mappers/SqliteStopMapper";
+import {GeoBoundingBox} from "@/src/domain/value-objects/GeoBoundingBox";
 
 export class SqliteStopRepository implements IStopRepository {
     async initDatabase(): Promise<void> {
@@ -31,17 +32,17 @@ export class SqliteStopRepository implements IStopRepository {
         });
     }
 
-    // async getStopsInBoundingBox(box: GeoBoundingBox): Promise<Stop[]> {
-    //     const db = await getDatabase();
-    //     const rows = await db.getAllAsync<SqliteStopRowDto>(
-    //         `SELECT stopId, stopName, stopDesc, stopLat, stopLon
-    //    FROM stops
-    //    WHERE stopLat BETWEEN ? AND ?
-    //      AND stopLon BETWEEN ? AND ?`,
-    //         [box.minLat, box.maxLat, box.minLon, box.maxLon]
-    //     );
-    //     return rows.map(SqliteStopMapper.toEntity);
-    // }
+    async getStopsInBoundingBox(box: GeoBoundingBox): Promise<Stop[]> {
+        const db = await getDatabase();
+        const rows = await db.getAllAsync<SqliteStopRowDto>(
+            `SELECT stopId, stopName, stopDesc, stopLat, stopLon
+       FROM stops
+       WHERE stopLat BETWEEN ? AND ?
+         AND stopLon BETWEEN ? AND ?`,
+            [box.minLat, box.maxLat, box.minLon, box.maxLon]
+        );
+        return rows.map(SqliteStopMapper.toEntity);
+    }
 
     async getFavorites(userId: string): Promise<Stop[]> {
         const db = await getDatabase();

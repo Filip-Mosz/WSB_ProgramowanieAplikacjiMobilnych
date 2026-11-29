@@ -9,8 +9,8 @@ export default function ModalScreen() {
 
     const logout = useStore((state) => state.logout);
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        await logout();
         router.replace('/login');
     };
 

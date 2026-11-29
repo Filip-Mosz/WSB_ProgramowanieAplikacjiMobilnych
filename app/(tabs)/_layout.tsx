@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+
 import {Link, Redirect, Tabs} from 'expo-router';
 import { Pressable } from 'react-native';
 

@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 import {Stop} from "@/src/domain/enities/Stop";
 import {IStopRepository} from "@/src/domain/repositories/IStopRepository";
+import * as SecureStore from 'expo-secure-store';
+
+const SESSION_KEY = 'stop_scout_user_id';
 
 interface AppState {
     user: string | null;
     favoriteStops: Stop[];
-    login: (username: string) => void;
-    logout: () => void;
+    login: (userid: string) => Promise<void>;
+    logout: () => Promise<void>;
+    restoreSession: () => Promise<void>;
     setFavorites: (stops: Stop[]) => void;
     addStop: (stop: Stop) => void;
     removeStop: (stopId: number) => void;
@@ -19,8 +23,30 @@ export const useStore = create<AppState>((set, get) => ({
     user: null,
     favoriteStops: [],
 
-    login: (username) => set({ user: username }),
-    logout: () => set({ user: null, favoriteStops: [] }),
+    login: async (userId) => {
+        await SecureStore.setItemAsync(SESSION_KEY, userId);
+        set({ user: userId });
+    },
+
+    logout: async () => {
+        try {
+            await SecureStore.deleteItemAsync(SESSION_KEY);
+        } catch (error) {
+            console.error('Nie udało się usunąć zapisanej sesji:', error);
+        } finally {
+            set({ user: null, favoriteStops: [] });
+        }
+    },
+
+    restoreSession: async () => {
+        try {
+            const savedUserId = await SecureStore.getItemAsync(SESSION_KEY);
+            set({ user: savedUserId });
+        } catch (error) {
+            console.error('Nie udało się odtworzyć sesji:', error);
+            set({ user: null });
+        }
+    },
 
     setFavorites: (stops) => set({ favoriteStops: stops }),
 

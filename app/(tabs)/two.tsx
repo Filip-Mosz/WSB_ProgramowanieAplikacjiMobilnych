@@ -13,6 +13,21 @@ export default function MapTabScreen() {
 
     const latestBoundsRequest = useRef(0);
 
+    const stopsSyncPromise = useRef<Promise<Stop[]> | null>(null);
+
+    const ensureStopsSynced = (): Promise<Stop[]> => {
+        if (!stopsSyncPromise.current) {
+            stopsSyncPromise.current = container.syncStopsUseCase
+                .execute()
+                .catch((error) => {
+                    stopsSyncPromise.current = null;
+                    throw error;
+                });
+        }
+
+        return stopsSyncPromise.current;
+    };
+
     const handleMapBounds = async (data: any) => {
         try {
             const bounds = data.bounds;
@@ -28,6 +43,7 @@ export default function MapTabScreen() {
             // Zwiększamy numer żądania, aby ignorować nieaktualne wyniki.
             const requestId = ++latestBoundsRequest.current;
 
+            await ensureStopsSynced();
             const stops = await container.visibleStopsUseCase.execute(bbox);
 
             // Jeśli w międzyczasie przesunięto mapę, ignorujemy starszy wynik.

@@ -1,8 +1,9 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
+import { useStore } from '@/src/store/useStore';
 
 import { useColorScheme } from '@/components/useColorScheme';
 
@@ -24,18 +25,26 @@ export default function RootLayout() {
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
 
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    useStore.getState().restoreSession().finally(() => {
+      setSessionReady(true);
+    });
+  }, []);
+
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
     if (error) throw error;
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && sessionReady) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [loaded, sessionReady]);
 
-  if (!loaded) {
+  if (!loaded || !sessionReady) {
     return null;
   }
 
